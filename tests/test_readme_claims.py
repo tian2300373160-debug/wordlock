@@ -7,6 +7,7 @@ alters behaviour, this file fails before a reader ever hits the discrepancy.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -110,12 +111,41 @@ def test_cut_planning_claims(demo):
     assert isinstance(detect_switches(script, lexicon), list)
 
 
+def _ffmpeg_available() -> bool:
+    """The library probes media only through find_binary(), never a fixed path."""
+    from wordlock import find_binary
+
+    return find_binary("ffmpeg") is not None or find_binary("ffprobe") is not None
+
+
+#: Paths that read ``--audio`` need an ffmpeg/ffprobe binary.  Without one they are
+#: skipped rather than failed, so a bare checkout stays testable; CI sets
+#: ``WORDLOCK_REQUIRE_FFMPEG=1`` on the job that installs ffmpeg, which turns a
+#: silent skip into a hard failure and keeps the coverage honest.
+requires_ffmpeg = pytest.mark.skipif(
+    not _ffmpeg_available() and not os.environ.get("WORDLOCK_REQUIRE_FFMPEG"),
+    reason="ffmpeg/ffprobe not installed; set WORDLOCK_REQUIRE_FFMPEG=1 to require it",
+)
+
+
 def test_cli_commands_as_documented(demo, tmp_path):
     script, words, duration = demo
 
     r = _run("check", "--script", str(DEMO / "script.txt"), "--asr", str(DEMO / "asr.json"), "--max-cer", "0.02")
     assert r.returncode == 0, r.stderr
     assert "cer=0.0000" in r.stdout
+
+    # --duration must skip probing entirely, so it works with no media present.
+    r = _run("align", "--script", str(DEMO / "script.txt"), "--asr", str(DEMO / "asr.json"),
+             "--duration", f"{duration:.3f}", "--out", str(tmp_path / "d.srt"), "--strict")
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "d.srt").exists()
+
+
+@requires_ffmpeg
+def test_cli_media_paths_as_documented(demo, tmp_path):
+    """The ``--audio`` invocations in the README, which need ffmpeg/ffprobe."""
+    script, words, duration = demo
 
     r = _run("align", "--script", str(DEMO / "script.txt"), "--asr", str(DEMO / "asr.json"),
              "--audio", str(DEMO / "voice.wav"), "--out", str(tmp_path / "o.srt"), "--strict", "--max-cer", "0.02")
@@ -138,11 +168,6 @@ def test_cli_commands_as_documented(demo, tmp_path):
 
     r = _run("cuts", "--script", str(DEMO / "script.txt"), "--asr", str(DEMO / "asr.json"),
              "--audio", str(DEMO / "voice.wav"), "--out", str(tmp_path / "c2.json"), "--no-silence")
-    assert r.returncode == 0, r.stderr
-
-    # --duration must skip probing entirely, so it works with no media present.
-    r = _run("align", "--script", str(DEMO / "script.txt"), "--asr", str(DEMO / "asr.json"),
-             "--duration", f"{duration:.3f}", "--out", str(tmp_path / "d.srt"), "--strict")
     assert r.returncode == 0, r.stderr
 
 

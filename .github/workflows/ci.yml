@@ -7,6 +7,8 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Correctness across every supported Python on every OS.  No ffmpeg here: the
+  # tests that read `--audio` skip themselves, so a bare runner is enough.
   test:
     runs-on: ${{ matrix.os }}
     strategy:
@@ -14,6 +16,14 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+        # ubuntu-latest is now Ubuntu 26.04, which ships no Python 3.9 build.
+        # Pin the 3.9 Linux leg to 22.04 instead of dropping 3.9 coverage.
+        exclude:
+          - os: ubuntu-latest
+            python-version: "3.9"
+        include:
+          - os: ubuntu-22.04
+            python-version: "3.9"
     steps:
       - uses: actions/checkout@v4
 
@@ -28,9 +38,44 @@ jobs:
           python -m pip install -e ".[dev]"
 
       - name: Run tests
-        run: python -m pytest -q
+        run: python -m pytest
 
       - name: Smoke-test the CLI
         run: |
           python -m wordlock --help
           python -m wordlock check --script examples/demo/script.txt --asr examples/demo/asr.json --max-cer 0.02
+
+  # The `--audio` path in the README needs a real ffmpeg/ffprobe.  This job installs
+  # it and sets WORDLOCK_REQUIRE_FFMPEG=1, turning a would-be skip into a hard
+  # failure so those claims are genuinely exercised, never silently dropped.
+  media:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Run tests (ffmpeg required)
+        env:
+          WORDLOCK_REQUIRE_FFMPEG: "1"
+        run: python -m pytest -rs
+
+      - name: End-to-end align with --audio
+        run: |
+          python -m wordlock align \
+            --script examples/demo/script.txt \
+            --asr examples/demo/asr.json \
+            --audio examples/demo/voice.wav \
+            --out /tmp/demo.srt --strict --max-cer 0.02
+          head /tmp/demo.srt
