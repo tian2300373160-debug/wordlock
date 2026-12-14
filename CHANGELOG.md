@@ -36,4 +36,4 @@
 - `strict` 模式的覆盖率门限不再用真值判断，覆盖率真为 0 时也会正确抛错。
 - 行时长不足时改为把后一行往后推，而不是把前一行压成零长度。
 
-[0.1.0]: https://github.com/OWNER/wordlock/releases/tag/v0.1.0
+[0.1.0]: https://github.com/tian2300373160-debug/wordlock/releases/tag/v0.1.0

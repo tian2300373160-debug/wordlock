@@ -25,7 +25,7 @@
 
 ```bash
 # 从源码安装（当前版本，尚未发布到 PyPI）
-git clone https://github.com/OWNER/wordlock.git
+git clone https://github.com/tian2300373160-debug/wordlock.git
 cd wordlock
 python -m pip install -e ".[dev]"
 ```

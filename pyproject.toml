@@ -29,7 +29,7 @@ dev = ["pytest>=7"]
 wordlock = "wordlock.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/OWNER/wordlock"
+Homepage = "https://github.com/tian2300373160-debug/wordlock"
 
 [tool.setuptools]
 packages = ["wordlock"]

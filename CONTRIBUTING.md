@@ -3,7 +3,7 @@
 ## 环境准备
 
 ```bash
-git clone https://github.com/OWNER/wordlock.git
+git clone https://github.com/tian2300373160-debug/wordlock.git
 cd wordlock
 python -m venv .venv
 .venv/Scripts/pip install -e ".[dev]"     # Windows
